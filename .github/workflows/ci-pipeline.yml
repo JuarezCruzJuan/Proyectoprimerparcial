@@ -1,0 +1,85 @@
+name: CI Pipeline - TechNova
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: [3.11]
+        java-version: [17]
+        node-version: [20]
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v3
+
+    # --- Configuración de Java para JUnit ---
+    - name: Set up Java
+      uses: actions/setup-java@v3
+      with:
+        java-version: ${{ matrix.java-version }}
+
+    - name: Build Java project (JUnit)
+      run: |
+        cd src/java
+        ./gradlew build
+
+    - name: Run JUnit tests
+      run: |
+        cd src/java
+        ./gradlew test
+
+    # --- Configuración de Python para PyTest ---
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ matrix.python-version }}
+
+    - name: Install dependencies (Python)
+      run: |
+        pip install -r src/python/requirements.txt
+
+    - name: Run PyTest tests
+      run: |
+        pytest src/python/tests/
+
+    # --- Configuración de Node.js para Cypress ---
+    - name: Set up Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: ${{ matrix.node-version }}
+
+    - name: Install dependencies (Node.js)
+      run: |
+        cd src/frontend
+        npm install
+
+    - name: Run Cypress tests
+      run: |
+        cd src/frontend
+        npx cypress run
+
+    # --- Ejecutar tests Postman usando Newman ---
+    - name: Install Newman
+      run: npm install -g newman
+
+    - name: Run Postman Collections
+      run: |
+        newman run tests/postman/Login.postman_collection.json
+        newman run tests/postman/Productos.postman_collection.json
+        newman run tests/postman/Reportes.postman_collection.json
+
+    # --- Notificaciones opcionales ---
+    - name: Notify success
+      if: success()
+      run: echo "Todos los tests pasaron correctamente"
+
+    - name: Notify failure
+      if: failure()
+      run: echo " Algunos tests fallaron. Revisar logs."
